@@ -1,12 +1,11 @@
 // ============================================================================
-// views-ops.js — Orders & POs (M5), Production & QC (M7), Shipping (M8),
-// Port Clearance (M9), Payments & Early-Pay Rebates (M10),
-// and Salesperson 60-Day Commission Escrow & Release Engine
+// views-ops.js — Step 4: Orders & POs, Step 5: Production & QC,
+// Step 6: Shipping & Port Docs, Step 7: Payments & 60-Day Sales Commissions
 // ============================================================================
 
 window.CVH_VIEWS = window.CVH_VIEWS || {};
 
-// ---------- MODULE 5: Customer Order & Purchase Order Management ----------
+// ---------- STEP 4: Orders & Supplier POs ----------
 window.CVH_VIEWS.renderOrders = function (state) {
   const role = CVH_APP.getCurrentRole();
   const fType = state.ordFilterType || "ALL";
@@ -20,81 +19,63 @@ window.CVH_VIEWS.renderOrders = function (state) {
   );
 
   return `
+    ${CVH_VIEWS.renderFlowStrip(4)}
     <div class="page-head">
       <div>
-        <div class="page-title-row">
-          <h1>Customer Orders &amp; Supplier PO Management</h1>
-          <span class="badge badge-blue">Module 5</span>
-        </div>
-        <p class="page-desc">360° order management across FOB, POE, and Direct Warehouse orders with auto Supplier POs, Salesguy commissions, and Net 60 + Early-Pay terms.</p>
+        <h1>Step 4: Orders &amp; Supplier POs</h1>
+        <p class="page-desc">Manage Customer Orders and auto-generated Supplier POs across FOB, POE, and Direct Warehouse delivery types.</p>
       </div>
       <div class="page-actions">
-        ${role.permissions.orders && role.permissions.orders.add ? `<button class="btn btn-primary" onclick="CVH_APP.openCreateOrderModal()">+ Create Custom Order</button>` : ""}
+        ${role.permissions.orders && role.permissions.orders.add ? `<button class="btn btn-primary" onclick="CVH_APP.openCreateOrderModal()">+ Create Order</button>` : ""}
       </div>
     </div>
 
     <div class="card">
       <div class="filter-bar">
-        <input class="input" style="min-width:220px;" placeholder="Search Order ID, SPO, Customer, Supplier..." value="${state.ordSearch || ""}" oninput="CVH_APP.setOrdFilter('search', this.value)" />
+        <input class="input" style="min-width:240px;" placeholder="Search Order ID, PO, Customer, Supplier..." value="${state.ordSearch || ""}" oninput="CVH_APP.setOrdFilter('search', this.value)" />
         <select class="select" onchange="CVH_APP.setOrdFilter('type', this.value)">
-          <option value="ALL">All Order Types (FOB / POE / Direct Warehouse)</option>
-          <option value="FOB" ${fType === "FOB" ? "selected" : ""}>FOB (Origin Port Handover)</option>
-          <option value="POE" ${fType === "POE" ? "selected" : ""}>POE (US Port Import — Customer Pickup)</option>
-          <option value="Direct Warehouse" ${fType === "Direct Warehouse" ? "selected" : ""}>Direct Warehouse (US Import + CVH Trucking)</option>
+          <option value="ALL">All Order Types</option>
+          <option value="FOB" ${fType === "FOB" ? "selected" : ""}>FOB</option>
+          <option value="POE" ${fType === "POE" ? "selected" : ""}>POE</option>
+          <option value="Direct Warehouse" ${fType === "Direct Warehouse" ? "selected" : ""}>Direct Warehouse</option>
         </select>
         <select class="select" onchange="CVH_APP.setOrdFilter('status', this.value)">
-          <option value="ALL">All 11 Lifecycle Statuses</option>
+          <option value="ALL">All Statuses</option>
           ${statuses.map(st => `<option value="${st}" ${fStatus === st ? "selected" : ""}>${st}</option>`).join("")}
         </select>
-        <span class="badge">${list.length} Orders</span>
       </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Order &amp; Date</th>
-              <th>Customer &amp; Supplier (360°)</th>
-              <th>Type &amp; Destination</th>
-              <th>Salesguy &amp; 60d Comm</th>
+              <th>Order &amp; Supplier PO</th>
+              <th>Customer</th>
+              <th>Supplier</th>
+              <th>Order Type</th>
+              <th>Order-Wise Commission</th>
               <th>Status</th>
-              <th>Value &amp; Payment</th>
-              <th>Actions</th>
+              <th>Total Value</th>
+              <th class="right">Action</th>
             </tr>
           </thead>
           <tbody>
             ${list.map(o => `
               <tr>
+                <td><div class="cell-main mono">${o.id}</div><div class="cell-sub mono">${o.supplierPoNo}</div></td>
+                <td><div class="cell-main">${o.customerName}</div><div class="cell-sub">${o.orderDate}</div></td>
+                <td><div class="cell-main">${o.supplierName}</div><div class="cell-sub">${o.country}</div></td>
+                <td><span class="badge badge-dark">${o.orderType}</span></td>
                 <td>
-                  <button class="link-btn mono" onclick="CVH_APP.open360('order', '${o.id}')"><strong>${o.id}</strong></button><br>
-                  <span class="small muted">${o.orderDate} &bull; ${o.supplierPoNo}</span>
+                  <div class="cell-main">${o.salesRepName}</div>
+                  <div class="cell-sub mono">${o.commissionType === "fixed" ? `$${o.commissionAmount.toLocaleString()} Fixed` : `${o.commissionPct}% ($${o.commissionAmount.toLocaleString()})`}</div>
                 </td>
-                <td>
-                  <button class="link-btn" onclick="CVH_APP.open360('customer', '${o.customerId}')">${o.customerName}</button><br>
-                  <span class="small muted"><button class="link-btn" onclick="CVH_APP.open360('supplier', '${o.supplierId}')">${o.supplierName}</button> (${o.country})</span>
-                </td>
-                <td>
-                  <span class="badge badge-dark">${o.orderType}</span>
-                  <div class="small muted mt-8" style="max-width:200px;">${o.shippingDest}</div>
-                </td>
-                <td>
-                  <button class="link-btn" onclick="CVH_APP.open360('salesrep', '${o.salesRepId}')">${o.salesRepName}</button><br>
-                  <span class="mono small">${o.commissionType === "fixed" ? `$${o.commissionAmount.toLocaleString()} Fixed` : `${o.commissionPct}% ($${o.commissionAmount.toLocaleString()})`}</span><br>
-                  <span class="badge small ${o.commissionStatus.startsWith("Eligible") || o.commissionStatus === "Paid Out" ? "badge-success" : "badge-warn"}">${o.commissionStatus.split(" (")[0]}</span>
-                </td>
-                <td>
-                  <span class="badge ${o.status === "Delivered" || o.status === "Closed" || o.status === "Approved" ? "badge-success" : o.status === "Pending COO Approval" ? "badge-warn" : "badge-info"}">${o.status}</span>
-                </td>
-                <td class="mono">
-                  <strong>$${o.totalSelling.toLocaleString()}</strong>
-                  ${role.canSeeCostMargin ? `<br><span class="small muted">Cost: $${o.totalCvhCost.toLocaleString()}</span>` : ""}
-                  <br><span class="badge small ${o.paymentStatus === "Paid" ? "badge-success" : "badge-warn"}">${o.paymentStatus}${o.paidEarly ? ` (-$${o.earlyPayDiscountTaken})` : ""}</span>
-                </td>
-                <td>
-                  <div class="flex-gap">
-                    <button class="btn btn-sm btn-primary" onclick="CVH_APP.open360('order', '${o.id}')">Order 360°</button>
+                <td><span class="badge ${o.status === "Delivered" || o.status === "Closed" || o.status === "Approved" ? "badge-success" : o.status === "Pending COO Approval" ? "badge-warn" : "badge-info"}">${o.status}</span></td>
+                <td class="mono"><strong>$${o.totalSelling.toLocaleString()}</strong><div class="cell-sub">${o.paymentStatus}</div></td>
+                <td class="right">
+                  <div class="flex-gap" style="justify-content:flex-end;">
                     <button class="btn btn-sm" onclick="CVH_APP.openPrintableDoc('po', '${o.id}')">Print PO</button>
-                    ${CVH_APP.renderOrderNextBtn(o)}
+                    <button class="btn btn-sm btn-primary" onclick="CVH_APP.openOrderDetail('${o.id}')">Open Order</button>
                   </div>
                 </td>
               </tr>
@@ -106,50 +87,42 @@ window.CVH_VIEWS.renderOrders = function (state) {
   `;
 };
 
-// ---------- MODULE 7: Production Tracking & QC Management ----------
+// ---------- STEP 5: Production & Quality Control (QC) ----------
 window.CVH_VIEWS.renderProductionQc = function (state) {
   const role = CVH_APP.getCurrentRole();
   const isQcInspector = role.id === "qc_inspector";
-  const visibleProductions = isQcInspector ? CVH_DATA.productions.filter(p => p.assignedInspectorId === "USR-05") : CVH_DATA.productions;
-  const selectedId = state.selectedProdId || (visibleProductions[0] && visibleProductions[0].id);
-  const activeProd = visibleProductions.find(p => p.id === selectedId) || visibleProductions[0];
+  const visible = isQcInspector ? CVH_DATA.productions.filter(p => p.assignedInspectorId === "USR-05") : CVH_DATA.productions;
+  const selectedId = state.selectedProdId || (visible[0] && visible[0].id);
+  const activeProd = visible.find(p => p.id === selectedId) || visible[0];
 
   return `
+    ${CVH_VIEWS.renderFlowStrip(5)}
     <div class="page-head">
       <div>
-        <div class="page-title-row">
-          <h1>Production Tracking &amp; QC Management</h1>
-          <span class="badge badge-blue">Module 7</span>
-        </div>
-        <p class="page-desc">Follow manufacturing at India, Pakistan &amp; China sites, assign QC inspectors production-wise, record checklists &amp; photos, and submit QC reports to COO.</p>
+        <h1>Step 5: Production &amp; Quality Check (QC)</h1>
+        <p class="page-desc">Track factory production, assign QC inspectors, upload inspection checklists and photos, and submit Final QC to the COO.</p>
       </div>
       <div class="page-actions">
         <span class="badge ${isQcInspector ? "badge-warn" : "badge-info"}">
-          ${isQcInspector ? "Record Scope: Only Imran Khan's Assigned Productions" : "All Production Sites Visible"}
+          ${isQcInspector ? "Inspector Scope: Assigned Productions Only" : "All Production Lots"}
         </span>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-header">
-        <span class="card-title">Production Sites &amp; Inspector Assignments</span>
-      </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Production / Order</th><th>Supplier &amp; Site</th><th>Assigned QC Inspector</th><th>Completion</th><th>Status</th><th>COO QC Decision</th><th>Action</th></tr></thead>
+          <thead><tr><th>Order</th><th>Supplier &amp; Factory</th><th>QC Inspector</th><th>Est. Completion</th><th>Production Status</th><th>COO QC Status</th><th class="right">Action</th></tr></thead>
           <tbody>
-            ${visibleProductions.map(p => `
+            ${visible.map(p => `
               <tr>
-                <td><strong class="mono">${p.id}</strong><br><button class="link-btn mono small" onclick="CVH_APP.open360('order', '${p.orderId}')">${p.orderId}</button></td>
-                <td><button class="link-btn" onclick="CVH_APP.open360('supplier', '${p.supplierId}')">${p.supplierName}</button><br><span class="small muted">${p.location}</span></td>
-                <td>
-                  <strong>${p.assignedInspector}</strong>
-                  ${!isQcInspector ? `<br><button class="btn btn-sm mt-8" onclick="CVH_APP.reassignQc('${p.id}')">Reassign QC</button>` : ""}
-                </td>
+                <td><div class="cell-main mono">${p.orderId}</div><div class="cell-sub mono">${p.id}</div></td>
+                <td><div class="cell-main">${p.supplierName}</div><div class="cell-sub">${p.location}</div></td>
+                <td>${p.assignedInspector}</td>
                 <td class="mono">${p.expectedCompletion}</td>
                 <td><span class="badge ${p.delayFlag ? "badge-danger" : "badge-info"}">${p.status}</span></td>
                 <td><span class="badge ${p.cooQcStatus === "Approved" ? "badge-success" : "badge-warn"}">${p.cooQcStatus}</span></td>
-                <td><button class="btn btn-sm ${activeProd && activeProd.id === p.id ? "btn-primary" : ""}" onclick="CVH_APP.selectProd('${p.id}')">Inspect / Photos</button></td>
+                <td class="right"><button class="btn btn-sm ${activeProd && activeProd.id === p.id ? "btn-primary" : ""}" onclick="CVH_APP.selectProd('${p.id}')">Inspect / Photos</button></td>
               </tr>
             `).join("")}
           </tbody>
@@ -161,33 +134,33 @@ window.CVH_VIEWS.renderProductionQc = function (state) {
       <div class="grid-2">
         <div class="card">
           <div class="card-header">
-            <span class="card-title">Inspection Checklist — ${activeProd.orderId} (${activeProd.inspectionStage})</span>
-            <button class="btn btn-sm" onclick="CVH_APP.openAddQcCheckModal('${activeProd.id}')">+ Add Parameter</button>
+            <span class="card-title">QC Checklist — ${activeProd.orderId} (${activeProd.inspectionStage})</span>
+            <button class="btn btn-sm" onclick="CVH_APP.openAddQcCheckModal('${activeProd.id}')">+ Add Check</button>
           </div>
           <div class="table-wrap mb-12">
             <table>
-              <thead><tr><th>Checklist Parameter</th><th>Result</th><th>Inspector Findings</th></tr></thead>
+              <thead><tr><th>Parameter</th><th>Status</th><th>Remarks</th></tr></thead>
               <tbody>
                 ${activeProd.checklist.map(c => `<tr><td>${c.param}</td><td><span class="badge ${c.status === "Pass" ? "badge-success" : "badge-warn"}">${c.status}</span></td><td class="small">${c.note}</td></tr>`).join("")}
               </tbody>
             </table>
           </div>
           <div class="flex-between">
-            <span class="small muted">Result: <strong>${activeProd.qcResult}</strong></span>
-            <button class="btn btn-primary btn-sm" onclick="CVH_APP.submitQcToCoo('${activeProd.id}')">Submit QC Report w/ Photos to COO</button>
+            ${!isQcInspector ? `<button class="btn btn-sm" onclick="CVH_APP.reassignQc('${activeProd.id}')">Assign Imran Khan</button>` : `<span></span>`}
+            <button class="btn btn-primary btn-sm" onclick="CVH_APP.submitQcToCoo('${activeProd.id}')">Submit Final QC to COO</button>
           </div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <span class="card-title">Inspection Photos &amp; S3 Documents (${activeProd.images.length})</span>
-            <button class="btn btn-sm" onclick="CVH_APP.addQcPhoto('${activeProd.id}')">+ Add QC Photo</button>
+            <span class="card-title">QC Inspection Photos (${activeProd.images.length})</span>
+            <button class="btn btn-sm" onclick="CVH_APP.addQcPhoto('${activeProd.id}')">+ Add Photo</button>
           </div>
           <div class="grid-2">
             ${activeProd.images.map((img, i) => `
               <div class="photo-card">
                 <div class="photo-thumb">${CVH_ICONS.qcIllustration(img, i)}</div>
-                <div class="photo-caption"><span class="mono small">${img}</span><span class="badge badge-success small">S3 Stored</span></div>
+                <div class="photo-caption"><span class="mono small">${img}</span><span class="badge badge-success">Saved</span></div>
               </div>
             `).join("")}
           </div>
@@ -197,358 +170,255 @@ window.CVH_VIEWS.renderProductionQc = function (state) {
   `;
 };
 
-// ---------- MODULE 8: Shipping, Import Tracking & Delivery Management ----------
+// ---------- STEP 6: Shipping, Tracking & Port Clearance Docs ----------
 window.CVH_VIEWS.renderShipping = function (state) {
+  const tab = state.shipTab || "tracking";
   const fType = state.shpFilterType || "ALL";
   const list = CVH_DATA.shipments.filter(s => fType === "ALL" || s.orderType === fType);
   const selectedId = state.selectedShpId || (list[0] && list[0].id);
   const activeShp = list.find(s => s.id === selectedId) || list[0];
 
-  return `
-    <div class="page-head">
-      <div>
-        <div class="page-title-row">
-          <h1>Shipping, Import Tracking &amp; Delivery</h1>
-          <span class="badge badge-blue">Module 8</span>
-        </div>
-        <p class="page-desc">Order-type driven logistics (FOB origin handover, POE US arrival &amp; customer pickup, Direct Warehouse CVH trucking &amp; POD) with dated tracking updates.</p>
-      </div>
-      <div class="page-actions">
-        <select class="select" style="width:auto;" onchange="CVH_APP.setShpType(this.value)">
-          <option value="ALL">All Order Types</option>
-          <option value="FOB" ${fType === "FOB" ? "selected" : ""}>FOB Orders</option>
-          <option value="POE" ${fType === "POE" ? "selected" : ""}>POE Orders</option>
-          <option value="Direct Warehouse" ${fType === "Direct Warehouse" ? "selected" : ""}>Direct Warehouse</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Shipment / Order</th><th>Type</th><th>Customer</th><th>Carrier &amp; Ref</th><th>Route &amp; US ETA</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>
-            ${list.map(s => `
-              <tr>
-                <td><strong class="mono">${s.id}</strong><br><button class="link-btn mono small" onclick="CVH_APP.open360('order', '${s.orderId}')">${s.orderId}</button></td>
-                <td><span class="badge badge-dark">${s.orderType}</span></td>
-                <td><button class="link-btn" onclick="CVH_APP.open360('customer', '${s.customerId}')">${s.customerName}</button></td>
-                <td class="small"><strong>${s.carrier}</strong><br><span class="mono muted">${s.shipmentRef}</span></td>
-                <td class="small">${s.originPort} &rarr; <strong>${s.destinationPort}</strong><br><span class="mono">ETA: ${s.expectedArrivalUs}</span> ${s.etaChangedAlert ? `<span class="badge badge-warn small">ETA Shifted</span>` : ""}</td>
-                <td><span class="badge ${s.status.includes("Delivered") ? "badge-success" : "badge-info"}">${s.status}</span></td>
-                <td><button class="btn btn-sm ${activeShp && activeShp.id === s.id ? "btn-primary" : ""}" onclick="CVH_APP.selectShp('${s.id}')">Track &amp; Delivery</button></td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    ${activeShp ? `
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Tracking Timeline — ${activeShp.id}</span>
-            <button class="btn btn-sm" onclick="CVH_APP.openAddTrackingModal('${activeShp.id}')">+ Add Tracking Update</button>
-          </div>
-          <div class="small muted mb-12">Order Placed: <span class="mono">${activeShp.orderPlacedDate}</span> &bull; Current: <strong>${activeShp.currentLocation}</strong></div>
-          <div class="timeline">
-            ${activeShp.timeline.map(t => `<div class="timeline-item"><div class="small"><strong>${t.date}</strong> &mdash; <span class="badge">${t.location}</span></div><div class="small muted mt-8">${t.note}</div></div>`).join("")}
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Delivery &amp; Trucking (${activeShp.orderType})</span>
-            <button class="btn btn-sm btn-primary" onclick="CVH_APP.notifyCustomerArrival('${activeShp.id}')">Notify Customer Arrival</button>
-          </div>
-          <div class="form-group"><label class="form-label">Trucking / Collection Mode</label><input class="input" readonly value="${activeShp.truckingInfo.provider}" /></div>
-          <div class="grid-2">
-            <div class="form-group"><label class="form-label">Pick-Up / Handover Date</label><input class="input" readonly value="${activeShp.truckingInfo.pickupDate}" /></div>
-            <div class="form-group"><label class="form-label">Delivery Date</label><input class="input" readonly value="${activeShp.truckingInfo.deliveryDate}" /></div>
-          </div>
-          <div class="banner" style="margin-bottom:0;">
-            <div><strong>POD / Receipt:</strong> ${activeShp.truckingInfo.podStatus}</div>
-            <button class="btn btn-sm" onclick="CVH_APP.recordPod('${activeShp.id}')">Record POD &amp; Mark Delivered</button>
-          </div>
-        </div>
-      </div>
-    ` : ""}
-  `;
-};
-
-// ---------- MODULE 9: Port Clearance & Document Management ----------
-window.CVH_VIEWS.renderClearance = function (state) {
-  const selectedOrderId = state.clrOrderId || CVH_DATA.clearanceRecords[0].orderId;
-  const active = CVH_DATA.clearanceRecords.find(c => c.orderId === selectedOrderId) || CVH_DATA.clearanceRecords[0];
-  const missingCount = active.requiredDocs.filter(d => d.status === "Pending").length;
+  const clrOrderId = state.clrOrderId || (CVH_DATA.clearanceRecords[0] && CVH_DATA.clearanceRecords[0].orderId);
+  const activeClr = CVH_DATA.clearanceRecords.find(c => c.orderId === clrOrderId) || CVH_DATA.clearanceRecords[0];
 
   return `
+    ${CVH_VIEWS.renderFlowStrip(6)}
     <div class="page-head">
       <div>
-        <div class="page-title-row">
-          <h1>Port Clearance &amp; Document Management</h1>
-          <span class="badge badge-blue">Module 9</span>
+        <h1>Step 6: Shipping, Tracking &amp; Port Documents</h1>
+        <p class="page-desc">Manage FOB origin handover, POE US port pickup, or Direct Warehouse CVH delivery along with all clearance documents.</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn ${tab === "tracking" ? "active" : ""}" onclick="CVH_APP.setShipTab('tracking')">Shipments &amp; Delivery (${CVH_DATA.shipments.length})</button>
+      <button class="tab-btn ${tab === "clearance" ? "active" : ""}" onclick="CVH_APP.setShipTab('clearance')">Port Clearance &amp; Docs (${CVH_DATA.clearanceRecords.length})</button>
+    </div>
+
+    ${tab === "tracking" ? `
+      <div class="card">
+        <div class="filter-bar">
+          <select class="select" onchange="CVH_APP.setShpType(this.value)">
+            <option value="ALL">All Delivery Types</option>
+            <option value="FOB" ${fType === "FOB" ? "selected" : ""}>FOB (Origin Port Handover)</option>
+            <option value="POE" ${fType === "POE" ? "selected" : ""}>POE (US Port Customer Pickup)</option>
+            <option value="Direct Warehouse" ${fType === "Direct Warehouse" ? "selected" : ""}>Direct Warehouse (CVH Trucking)</option>
+          </select>
         </div>
-        <p class="page-desc">Central S3 repository with version history, missing-document checklists by order type, clearance status &amp; charges, and customer email sharing.</p>
-      </div>
-      <div class="page-actions">
-        <button class="btn btn-primary" onclick="CVH_APP.shareClearanceDocs('${active.orderId}')">Email Selected Docs to Customer</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Import Shipments &amp; Clearance Status</span>
-        <span class="badge ${missingCount > 0 ? "badge-warn" : "badge-success"}">${missingCount} Missing Docs on ${active.orderId}</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Order</th><th>Shipment</th><th>Type</th><th>Customer</th><th>Doc Checklist Progress</th><th>Clearance Status</th><th>Charges</th><th>Action</th></tr></thead>
-          <tbody>
-            ${CVH_DATA.clearanceRecords.map(c => {
-              const ready = c.requiredDocs.filter(d => d.status !== "Pending").length;
-              const tot = c.requiredDocs.length;
-              return `
-              <tr>
-                <td><button class="link-btn mono" onclick="CVH_APP.open360('order', '${c.orderId}')">${c.orderId}</button></td>
-                <td class="mono">${c.shipmentId}</td>
-                <td><span class="badge badge-dark">${c.orderType}</span></td>
-                <td><button class="link-btn" onclick="CVH_APP.open360('customer', '${c.customerId}')">${c.customerName}</button></td>
-                <td><span class="badge ${ready === tot ? "badge-success" : "badge-warn"}">${ready}/${tot} Ready</span></td>
-                <td><span class="badge badge-info">${c.clearanceStatus}</span></td>
-                <td class="mono">${c.clearanceCharges}</td>
-                <td><button class="btn btn-sm ${c.orderId === active.orderId ? "btn-primary" : ""}" onclick="CVH_APP.selectClr('${c.orderId}')">Open Checklist</button></td>
-              </tr>
-            `;}).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header"><span class="card-title">Document Checklist — ${active.orderId} (${active.orderType})</span></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Document Type</th><th>Status</th><th>Version</th><th>File (AWS S3)</th><th>Superseded</th><th>Action</th></tr></thead>
-          <tbody>
-            ${active.requiredDocs.map((d, idx) => `
-              <tr>
-                <td><strong>${d.type}</strong></td>
-                <td><span class="badge ${d.status === "Shared" ? "badge-success" : d.status === "Received" ? "badge-info" : "badge-danger"}">${d.status === "Pending" ? "Missing (Pending)" : d.status}</span></td>
-                <td class="mono">${d.version}</td>
-                <td class="mono small">${d.file || "—"}</td>
-                <td class="small muted">${d.superseded || "None"}</td>
-                <td>
-                  <button class="btn btn-sm" onclick="CVH_APP.uploadOrBumpDoc('${active.orderId}', ${idx})">${d.file ? "Upload New Ver" : "Upload Document"}</button>
-                </td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-};
-
-// ---------- MODULE 10: Customer Payments, Early-Pay Rebates & Receivables ----------
-window.CVH_VIEWS.renderPayments = function () {
-  const role = CVH_APP.getCurrentRole();
-  const totalSales = CVH_DATA.orders.reduce((s, o) => s + o.totalSelling, 0);
-  const totalPaid = CVH_DATA.orders.reduce((s, o) => s + o.paidAmount, 0);
-  const totalDisc = CVH_DATA.orders.reduce((s, o) => s + o.earlyPayDiscountTaken, 0);
-  const totalPending = CVH_DATA.orders.reduce((s, o) => s + o.pendingAmount, 0);
-  const totalOverdue = CVH_DATA.orders.reduce((s, o) => s + o.dueAmount, 0);
-
-  return `
-    <div class="page-head">
-      <div>
-        <div class="page-title-row">
-          <h1>Customer Payments &amp; Receivables</h1>
-          <span class="badge badge-blue">Module 10</span>
-        </div>
-        <p class="page-desc">Manage Net 60 invoices, custom Early-Pay Customer Discounts (% or Fixed $), partial/advance payments, overdue ageing, and linked Salesguy 60-day commission holds.</p>
-      </div>
-      <div class="page-actions">
-        <button class="btn" onclick="CVH_APP.navigate('commissions')">Open Salesguy 60d Commissions &rarr;</button>
-        ${role.permissions.payments && role.permissions.payments.add ? `<button class="btn btn-primary" onclick="CVH_APP.openRecordPaymentModal()">+ Record Payment Received</button>` : ""}
-      </div>
-    </div>
-
-    <div class="grid-5 mb-12">
-      <div class="kpi-card"><div class="kpi-label">Total Billed</div><div class="kpi-val">$${totalSales.toLocaleString()}</div><div class="kpi-sub">All active &amp; closed orders</div></div>
-      <div class="kpi-card"><div class="kpi-label">Cash Collected</div><div class="kpi-val" style="color:var(--success-text);">$${totalPaid.toLocaleString()}</div><div class="kpi-sub">Net cash received</div></div>
-      <div class="kpi-card"><div class="kpi-label">Early-Pay Rebates Given</div><div class="kpi-val" style="color:var(--purple-text);">$${totalDisc.toLocaleString()}</div><div class="kpi-sub">Customer early-pay discounts</div></div>
-      <div class="kpi-card"><div class="kpi-label">Pending (Not Due)</div><div class="kpi-val">$${totalPending.toLocaleString()}</div><div class="kpi-sub">Within Net 60 terms</div></div>
-      <div class="kpi-card"><div class="kpi-label">Overdue Balance</div><div class="kpi-val" style="color:${totalOverdue > 0 ? "var(--danger-text)" : "inherit"};">$${totalOverdue.toLocaleString()}</div><div class="kpi-sub">Blocks sales commission</div></div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Order Receivables, Early-Pay Terms &amp; Commission Lock Status</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Order</th><th>Customer</th><th>Terms &amp; Early-Pay Offer</th><th>Invoice</th><th>Rebate</th><th>Paid</th><th>Pending / Due</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            ${CVH_DATA.orders.map(o => `
-              <tr>
-                <td><button class="link-btn mono" onclick="CVH_APP.open360('order', '${o.id}')">${o.id}</button><br><span class="small muted">Due: ${o.dueDate}</span></td>
-                <td><button class="link-btn" onclick="CVH_APP.open360('customer', '${o.customerId}')">${o.customerName}</button><br><span class="small muted">Rep: <button class="link-btn" onclick="CVH_APP.open360('salesrep', '${o.salesRepId}')">${o.salesRepName}</button></span></td>
-                <td class="small">Net ${o.paymentTermsDays}d<br><span class="badge badge-purple small">${CVH_APP.formatEarlyPayOffer(o)} off by ${o.earlyPayCutoffDate}</span></td>
-                <td class="mono">$${o.totalSelling.toLocaleString()}</td>
-                <td class="mono">${o.earlyPayDiscountTaken > 0 ? `<span class="badge badge-purple">-$${o.earlyPayDiscountTaken}</span>` : "$0"}</td>
-                <td class="mono">$${o.paidAmount.toLocaleString()}</td>
-                <td class="mono">$${o.pendingAmount.toLocaleString()} / <strong style="color:${o.dueAmount > 0 ? "var(--danger-text)" : "inherit"};">$${o.dueAmount.toLocaleString()}</strong></td>
-                <td><span class="badge ${o.paymentStatus === "Paid" ? "badge-success" : o.paymentStatus === "Partially Paid" ? "badge-warn" : "badge-danger"}">${o.paymentStatus}</span></td>
-                <td>
-                  <div class="flex-gap">
-                    ${o.paymentStatus !== "Paid" && role.permissions.payments && role.permissions.payments.add ? `<button class="btn btn-sm btn-primary" onclick="CVH_APP.openRecordPaymentModal('${o.id}')">Pay</button>` : ""}
-                    <button class="btn btn-sm" onclick="CVH_APP.openPrintableDoc('statement', '${o.customerId}')">Statement</button>
-                  </div>
-                </td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header"><span class="card-title">Payment Receipts &amp; Early-Pay Rebate History</span></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Receipt ID</th><th>Date</th><th>Customer &amp; Order</th><th>Invoice</th><th>Early-Pay Rebate</th><th>Net Cash Received</th><th>Notes</th></tr></thead>
-          <tbody>
-            ${CVH_DATA.payments.map(p => `
-              <tr>
-                <td class="mono">${p.id}</td>
-                <td class="mono">${p.date}</td>
-                <td><button class="link-btn" onclick="CVH_APP.open360('customer', '${p.customerId}')">${p.customerName}</button> &bull; <button class="link-btn mono" onclick="CVH_APP.open360('order', '${p.orderId}')">${p.orderId}</button></td>
-                <td class="mono">$${p.invoiceAmount.toLocaleString()}</td>
-                <td class="mono">${p.earlyPayDiscount > 0 ? `<span class="badge badge-purple">-$${p.earlyPayDiscount}</span>` : "$0"}</td>
-                <td class="mono"><strong>$${p.amount.toLocaleString()}</strong></td>
-                <td class="small">${p.type} (${p.reference})</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-};
-
-// ---------- DEDICATED ENGINE: Salesperson Commissions & 60-Day Maturity Rule ----------
-window.CVH_VIEWS.renderCommissions = function () {
-  const orders = CVH_DATA.orders;
-  const totalComm = orders.reduce((s, o) => s + o.commissionAmount, 0);
-  const heldEarly = orders.filter(o => o.commissionStatus.startsWith("Held")).reduce((s, o) => s + o.commissionAmount, 0);
-  const eligible = orders.filter(o => o.commissionStatus.startsWith("Eligible")).reduce((s, o) => s + o.commissionAmount, 0);
-  const paidOut = orders.filter(o => o.commissionStatus === "Paid Out").reduce((s, o) => s + o.commissionAmount, 0);
-
-  return `
-    <div class="page-head">
-      <div>
-        <div class="page-title-row">
-          <h1>Salesperson Commissions &amp; 60-Day Maturity Engine</h1>
-          <span class="badge badge-purple">Early-Pay &amp; 60-Day Lock Rule</span>
-        </div>
-        <p class="page-desc">Manage salesguy order commissions. Even when a customer pays early using a custom Early-Pay Discount (% or Fixed $), sales commission remains held in escrow until the full 60-day term matures.</p>
-      </div>
-      <div class="page-actions">
-        <span class="badge badge-blue mono">Simulated Today: ${CVH_DATA.systemDate}</span>
-        <button class="btn btn-sm" onclick="CVH_APP.advanceSystemDate(35)">Simulate +35 Days (Unlock Day 60)</button>
-        <button class="btn btn-sm" onclick="CVH_APP.resetSystemDate()">Reset Date</button>
-      </div>
-    </div>
-
-    <div class="grid-4 mb-12">
-      <div class="kpi-card"><div class="kpi-label">Total Active Commissions</div><div class="kpi-val">$${totalComm.toLocaleString()}</div><div class="kpi-sub">Across ${orders.length} orders</div></div>
-      <div class="kpi-card"><div class="kpi-label">Held in 60-Day Escrow</div><div class="kpi-val" style="color:var(--warn-text);">$${heldEarly.toLocaleString()}</div><div class="kpi-sub">Customer early-paid; awaiting Day 60</div></div>
-      <div class="kpi-card"><div class="kpi-label">Eligible for Payout</div><div class="kpi-val" style="color:var(--success-text);">$${eligible.toLocaleString()}</div><div class="kpi-sub">60 days passed &amp; customer paid</div></div>
-      <div class="kpi-card"><div class="kpi-label">Disbursed / Paid Out</div><div class="kpi-val">$${paidOut.toLocaleString()}</div><div class="kpi-sub">Completed payouts</div></div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Salespeople Summary (Click for Salesperson 360°)</span>
-        <button class="btn btn-sm btn-primary" onclick="CVH_APP.openMasterCreateModal('salesrep')">+ Add Salesperson</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Salesperson</th><th>Commission Rule</th><th>Orders</th><th>Held (Early Paid &lt;60d)</th><th>Eligible (Matured)</th><th>Paid Out</th><th>360° View</th></tr></thead>
-          <tbody>
-            ${CVH_DATA.salesReps.map(rep => {
-              const ro = orders.filter(o => o.salesRepId === rep.id);
-              const h = ro.filter(o => o.commissionStatus.startsWith("Held")).reduce((s, o) => s + o.commissionAmount, 0);
-              const e = ro.filter(o => o.commissionStatus.startsWith("Eligible")).reduce((s, o) => s + o.commissionAmount, 0);
-              const p = ro.filter(o => o.commissionStatus === "Paid Out").reduce((s, o) => s + o.commissionAmount, 0);
-              return `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Order &amp; Shipment</th><th>Type</th><th>Customer</th><th>Route &amp; Carrier</th><th>Current Location &amp; ETA</th><th>Status</th><th class="right">Action</th></tr></thead>
+            <tbody>
+              ${list.map(s => `
                 <tr>
-                  <td><button class="link-btn" onclick="CVH_APP.open360('salesrep', '${rep.id}')"><strong>${rep.name}</strong></button><br><span class="small muted">${rep.type}</span></td>
-                  <td><span class="badge badge-blue">Order-Wise (% or $)</span></td>
-                  <td class="mono">${ro.length}</td>
-                  <td class="mono">${h > 0 ? `<span class="badge badge-warn">$${h.toLocaleString()}</span>` : "$0"}</td>
-                  <td class="mono">${e > 0 ? `<span class="badge badge-success">$${e.toLocaleString()}</span>` : "$0"}</td>
-                  <td class="mono">$${p.toLocaleString()}</td>
-                  <td><button class="btn btn-sm" onclick="CVH_APP.open360('salesrep', '${rep.id}')">Open 360° Ledger</button></td>
+                  <td><div class="cell-main mono">${s.orderId}</div><div class="cell-sub mono">${s.id}</div></td>
+                  <td><span class="badge badge-dark">${s.orderType}</span></td>
+                  <td>${s.customerName}</td>
+                  <td><div class="cell-main">${s.originPort} &rarr; ${s.destinationPort}</div><div class="cell-sub">${s.carrier}</div></td>
+                  <td><div class="cell-main">${s.currentLocation}</div><div class="cell-sub mono">ETA: ${s.expectedArrivalUs}</div></td>
+                  <td><span class="badge ${s.status.includes("Delivered") ? "badge-success" : "badge-info"}">${s.status}</span></td>
+                  <td class="right"><button class="btn btn-sm ${activeShp && activeShp.id === s.id ? "btn-primary" : ""}" onclick="CVH_APP.selectShp('${s.id}')">Track</button></td>
                 </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      ${activeShp ? `
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Tracking Updates — ${activeShp.orderId}</span>
+              <button class="btn btn-sm" onclick="CVH_APP.openAddTrackingModal('${activeShp.id}')">+ Add Update</button>
+            </div>
+            <div class="timeline">
+              ${activeShp.timeline.map(t => `<div class="timeline-item"><div class="small"><strong>${t.date}</strong> — ${t.location}</div><div class="small muted">${t.note}</div></div>`).join("")}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Delivery &amp; Proof of Delivery (${activeShp.orderType})</span>
+              <button class="btn btn-sm" onclick="CVH_APP.notifyCustomerArrival('${activeShp.id}')">Notify Customer</button>
+            </div>
+            <div class="form-group"><label class="form-label">Trucking / Collection</label><input class="input" readonly value="${activeShp.truckingInfo.provider}" /></div>
+            <div class="grid-2">
+              <div class="form-group"><label class="form-label">Pickup / Handover</label><input class="input" readonly value="${activeShp.truckingInfo.pickupDate}" /></div>
+              <div class="form-group"><label class="form-label">Delivery Date</label><input class="input" readonly value="${activeShp.truckingInfo.deliveryDate}" /></div>
+            </div>
+            <div class="banner" style="margin-bottom:0;">
+              <div><strong>POD / Receipt:</strong> ${activeShp.truckingInfo.podStatus}</div>
+              <button class="btn btn-sm btn-primary" onclick="CVH_APP.recordPod('${activeShp.id}')">Mark Delivered (POD)</button>
+            </div>
+          </div>
+        </div>
+      ` : ""}
+    ` : `
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Order</th><th>Type</th><th>Customer</th><th>Docs Ready</th><th>Clearance Status</th><th>Charges</th><th class="right">Action</th></tr></thead>
+            <tbody>
+              ${CVH_DATA.clearanceRecords.map(c => {
+                const ready = c.requiredDocs.filter(d => d.status !== "Pending").length;
+                return `
+                  <tr>
+                    <td class="mono"><strong>${c.orderId}</strong></td>
+                    <td><span class="badge badge-dark">${c.orderType}</span></td>
+                    <td>${c.customerName}</td>
+                    <td><span class="badge ${ready === c.requiredDocs.length ? "badge-success" : "badge-warn"}">${ready} / ${c.requiredDocs.length}</span></td>
+                    <td>${c.clearanceStatus}</td>
+                    <td class="mono">${c.clearanceCharges}</td>
+                    <td class="right"><button class="btn btn-sm ${activeClr && activeClr.orderId === c.orderId ? "btn-primary" : ""}" onclick="CVH_APP.selectClr('${c.orderId}')">View Docs</button></td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      ${activeClr ? `
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Document Checklist — ${activeClr.orderId} (${activeClr.orderType})</span>
+            <button class="btn btn-sm btn-primary" onclick="CVH_APP.shareClearanceDocs('${activeClr.orderId}')">Email Docs to Customer</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Document</th><th>Status</th><th>Version</th><th>File</th><th class="right">Upload</th></tr></thead>
+              <tbody>
+                ${activeClr.requiredDocs.map((d, idx) => `
+                  <tr>
+                    <td><strong>${d.type}</strong></td>
+                    <td><span class="badge ${d.status === "Shared" ? "badge-success" : d.status === "Received" ? "badge-info" : "badge-danger"}">${d.status === "Pending" ? "Missing" : d.status}</span></td>
+                    <td class="mono">${d.version}</td>
+                    <td class="mono small">${d.file || "—"}</td>
+                    <td class="right"><button class="btn btn-sm" onclick="CVH_APP.uploadOrBumpDoc('${activeClr.orderId}', ${idx})">${d.file ? "New Version" : "Upload"}</button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : ""}
+    `}
+  `;
+};
+
+// ---------- STEP 7: Customer Payments & Salesperson Commissions (60-Day Rule) ----------
+window.CVH_VIEWS.renderPayments = function (state) {
+  const role = CVH_APP.getCurrentRole();
+  const tab = state.payTab || "receivables";
+  const orders = CVH_DATA.orders;
+
+  const totalSales = orders.reduce((s, o) => s + o.totalSelling, 0);
+  const totalPaid = orders.reduce((s, o) => s + o.paidAmount, 0);
+  const totalPending = orders.reduce((s, o) => s + o.pendingAmount, 0);
+  const totalOverdue = orders.reduce((s, o) => s + o.dueAmount, 0);
+  const heldComm = orders.filter(o => o.commissionStatus.startsWith("Held")).reduce((s, o) => s + o.commissionAmount, 0);
+  const eligComm = orders.filter(o => o.commissionStatus.startsWith("Eligible")).reduce((s, o) => s + o.commissionAmount, 0);
+
+  return `
+    ${CVH_VIEWS.renderFlowStrip(7)}
+    <div class="page-head">
+      <div>
+        <h1>Step 7: Payments &amp; Sales Commissions</h1>
+        <p class="page-desc">Record customer payments with custom Early-Pay Discounts (% or Fixed $), and manage order-wise Salesperson Commissions (60-day maturity rule).</p>
+      </div>
+      <div class="page-actions">
+        ${role.permissions.payments && role.permissions.payments.add ? `<button class="btn btn-primary" onclick="CVH_APP.openRecordPaymentModal()">+ Record Payment</button>` : ""}
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Order-by-Order Commission Escrow &amp; 60-Day Release Queue</span>
+    <div class="tabs">
+      <button class="tab-btn ${tab === "receivables" ? "active" : ""}" onclick="CVH_APP.setPayTab('receivables')">Customer Payments &amp; Receivables</button>
+      <button class="tab-btn ${tab === "commissions" ? "active" : ""}" onclick="CVH_APP.setPayTab('commissions')">Salesperson Commissions (60-Day Rule)</button>
+    </div>
+
+    ${tab === "receivables" ? `
+      <div class="grid-4 mb-12">
+        <div class="kpi-card"><div class="kpi-label">Total Billed</div><div class="kpi-val">$${totalSales.toLocaleString()}</div><div class="kpi-sub">All orders</div></div>
+        <div class="kpi-card"><div class="kpi-label">Cash Collected</div><div class="kpi-val" style="color:var(--success-text);">$${totalPaid.toLocaleString()}</div><div class="kpi-sub">After early-pay rebates</div></div>
+        <div class="kpi-card"><div class="kpi-label">Pending (Within Terms)</div><div class="kpi-val">$${totalPending.toLocaleString()}</div><div class="kpi-sub">Not yet due</div></div>
+        <div class="kpi-card"><div class="kpi-label">Overdue</div><div class="kpi-val" style="color:${totalOverdue > 0 ? "var(--danger-text)" : "inherit"};">$${totalOverdue.toLocaleString()}</div><div class="kpi-sub">Requires follow-up</div></div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Order &amp; Date</th>
-              <th>Salesperson</th>
-              <th>Customer &amp; Payment</th>
-              <th>Early-Pay Rebate</th>
-              <th>Commission (%)</th>
-              <th>60-Day Maturity Date</th>
-              <th>Escrow Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${orders.map(o => {
-              const daysLeft = CVH_APP.daysBetween(CVH_DATA.systemDate, o.commissionUnlockDate);
-              return `
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Order &amp; Due Date</th><th>Customer</th><th>Early-Pay Offer</th><th>Invoice</th><th>Discount Taken</th><th>Paid</th><th>Balance Due</th><th>Status</th><th class="right">Action</th></tr></thead>
+            <tbody>
+              ${orders.map(o => `
                 <tr>
-                  <td><button class="link-btn mono" onclick="CVH_APP.open360('order', '${o.id}')">${o.id}</button><br><span class="small muted">${o.orderDate}</span></td>
-                  <td><button class="link-btn" onclick="CVH_APP.open360('salesrep', '${o.salesRepId}')">${o.salesRepName}</button></td>
-                  <td>
-                    <button class="link-btn" onclick="CVH_APP.open360('customer', '${o.customerId}')">${o.customerName}</button><br>
-                    <span class="badge small ${o.paymentStatus === "Paid" ? "badge-success" : "badge-warn"}">${o.paymentStatus}</span>
-                  </td>
-                  <td class="small">${o.paidEarly ? `<span class="badge badge-purple">${CVH_APP.formatEarlyPayOffer(o)} (-$${o.earlyPayDiscountTaken})</span>` : `<span class="small muted">Offer: ${CVH_APP.formatEarlyPayOffer(o)}</span>`}</td>
-                  <td class="mono"><strong>$${o.commissionAmount.toLocaleString()}</strong> <span class="small muted">(${o.commissionType === "fixed" ? "Fixed" : o.commissionPct + "%"})</span></td>
-                  <td class="mono">${o.commissionUnlockDate}<br><span class="small muted">${daysLeft > 0 ? `${daysLeft}d left` : "60d Matured"}</span></td>
-                  <td><span class="badge ${o.commissionStatus.startsWith("Eligible") || o.commissionStatus === "Paid Out" ? "badge-success" : o.commissionStatus.startsWith("Held") ? "badge-warn" : "badge-danger"}">${o.commissionStatus}</span></td>
-                  <td>
-                    <div class="flex-gap">
-                      <button class="btn btn-sm" onclick="CVH_APP.openEditCommissionModal('${o.id}')">Edit Comm</button>
-                      ${o.commissionStatus.startsWith("Eligible")
-                        ? `<button class="btn btn-sm btn-approve" onclick="CVH_APP.releaseCommission('${o.id}')">Release Payout</button>`
-                        : o.commissionStatus === "Paid Out"
-                          ? `<span class="small muted">Paid</span>`
-                          : `<button class="btn btn-sm" disabled>Locked (&lt;60d)</button>`}
+                  <td><div class="cell-main mono">${o.id}</div><div class="cell-sub mono">Due: ${o.dueDate}</div></td>
+                  <td>${o.customerName}</td>
+                  <td><span class="badge badge-purple">${CVH_APP.formatEarlyPayOffer(o)}</span></td>
+                  <td class="mono">$${o.totalSelling.toLocaleString()}</td>
+                  <td class="mono">${o.earlyPayDiscountTaken > 0 ? `-$${o.earlyPayDiscountTaken.toLocaleString()}` : "$0"}</td>
+                  <td class="mono">$${o.paidAmount.toLocaleString()}</td>
+                  <td class="mono">$${(o.pendingAmount + o.dueAmount).toLocaleString()}</td>
+                  <td><span class="badge ${o.paymentStatus === "Paid" ? "badge-success" : o.paymentStatus === "Partially Paid" ? "badge-warn" : "badge-danger"}">${o.paymentStatus}</span></td>
+                  <td class="right">
+                    <div class="flex-gap" style="justify-content:flex-end;">
+                      ${o.paymentStatus !== "Paid" && role.permissions.payments && role.permissions.payments.add ? `<button class="btn btn-sm btn-primary" onclick="CVH_APP.openRecordPaymentModal('${o.id}')">Pay</button>` : ""}
+                      <button class="btn btn-sm" onclick="CVH_APP.openPrintableDoc('statement', '${o.customerId}')">Statement</button>
                     </div>
                   </td>
                 </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    ` : `
+      <div class="banner banner-info">
+        <div><strong>60-Day Commission Release Rule:</strong> Even when a customer pays early taking an Early-Pay Discount, the salesperson's commission stays <strong>Held</strong> until the 60-day term date passes.</div>
+        <div class="flex-gap">
+          <button class="btn btn-sm" onclick="CVH_APP.advanceSystemDate(35)">Simulate +35 Days</button>
+          <button class="btn btn-sm" onclick="CVH_APP.resetSystemDate()">Reset Date</button>
+        </div>
+      </div>
+
+      <div class="grid-3 mb-12">
+        <div class="kpi-card"><div class="kpi-label">Held in 60-Day Escrow</div><div class="kpi-val" style="color:var(--warn-text);">$${heldComm.toLocaleString()}</div><div class="kpi-sub">Early-paid; waiting for Day 60</div></div>
+        <div class="kpi-card"><div class="kpi-label">Eligible for Payout</div><div class="kpi-val" style="color:var(--success-text);">$${eligComm.toLocaleString()}</div><div class="kpi-sub">60 days passed &amp; customer paid</div></div>
+        <div class="kpi-card"><div class="kpi-label">System Date</div><div class="kpi-val mono" style="font-size:18px;">${CVH_DATA.systemDate}</div><div class="kpi-sub">Used for 60-day maturity check</div></div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Order</th><th>Salesperson</th><th>Customer Payment</th><th>Order-Wise Commission</th><th>60-Day Unlock Date</th><th>Status</th><th class="right">Action</th></tr></thead>
+            <tbody>
+              ${orders.map(o => {
+                const daysLeft = CVH_APP.daysBetween(CVH_DATA.systemDate, o.commissionUnlockDate);
+                return `
+                  <tr>
+                    <td><div class="cell-main mono">${o.id}</div><div class="cell-sub">${o.orderDate}</div></td>
+                    <td>${o.salesRepName}</td>
+                    <td><span class="badge ${o.paymentStatus === "Paid" ? "badge-success" : "badge-warn"}">${o.paymentStatus}</span>${o.paidEarly ? ` <span class="badge badge-purple">Early (-$${o.earlyPayDiscountTaken})</span>` : ""}</td>
+                    <td class="mono"><strong>$${o.commissionAmount.toLocaleString()}</strong> <span class="small muted">(${o.commissionType === "fixed" ? "Fixed" : o.commissionPct + "%"})</span></td>
+                    <td class="mono">${o.commissionUnlockDate}<div class="cell-sub">${daysLeft > 0 ? `${daysLeft} days left` : "Matured"}</div></td>
+                    <td><span class="badge ${o.commissionStatus.startsWith("Eligible") || o.commissionStatus === "Paid Out" ? "badge-success" : o.commissionStatus.startsWith("Held") ? "badge-warn" : "badge-danger"}">${o.commissionStatus}</span></td>
+                    <td class="right">
+                      <div class="flex-gap" style="justify-content:flex-end;">
+                        <button class="btn btn-sm" onclick="CVH_APP.openEditCommissionModal('${o.id}')">Edit</button>
+                        ${o.commissionStatus.startsWith("Eligible")
+                          ? `<button class="btn btn-sm btn-approve" onclick="CVH_APP.releaseCommission('${o.id}')">Release</button>`
+                          : o.commissionStatus === "Paid Out"
+                            ? `<span class="small muted">Paid</span>`
+                            : `<button class="btn btn-sm" disabled>Locked</button>`}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `}
   `;
 };

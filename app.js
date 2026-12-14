@@ -72,7 +72,8 @@ window.CVH_APP = (function () {
   }
 
   function hasAccess(pageKey) {
-    const p = getCurrentRole().permissions[pageKey];
+    const mapped = pageKey === "quotations" ? "enquiries" : pageKey === "reports" ? "dashboard" : pageKey;
+    const p = getCurrentRole().permissions[mapped];
     return p ? !!p.view : false;
   }
 
@@ -221,10 +222,95 @@ window.CVH_APP = (function () {
     render();
   }
 
-  function open360(type, id) {
-    state.detail360 = { type, id };
-    state.detailTab = type === "customer" ? "orders" : "overview";
+  function openOrderDetail(orderId) {
+    state.detail360 = { type: "order", id: orderId };
+    state.detailTab = "overview";
     render();
+  }
+
+  function openMasterDetailModal(type, id) {
+    if (type === "supplier") {
+      const s = CVH_DATA.suppliers.find(x => x.id === id);
+      if (!s) return;
+      const orders = CVH_DATA.orders.filter(o => o.supplierId === s.id);
+      openModal(
+        `Supplier Details — ${s.name}`,
+        `
+          <div class="grid-2 mb-12">
+            <div><span class="small muted">Country &amp; City</span><br><strong>${s.country} (${s.city})</strong></div>
+            <div><span class="small muted">Status &amp; QC Pass Rate</span><br><span class="badge ${s.status === "Active" ? "badge-success" : "badge-danger"}">${s.status}</span> &bull; <strong>${s.qcPassRate} QC</strong></div>
+            <div><span class="small muted">Contacts</span><br>${s.contacts}</div>
+            <div><span class="small muted">Address</span><br>${s.address}</div>
+          </div>
+          <div class="mb-12"><span class="small muted">Categories:</span> ${s.categories.join(", ")} &bull; <span class="small muted">Docs:</span> ${s.docs.join(", ")}</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Order</th><th>Customer</th><th>Type</th><th>Status</th><th>Value</th></tr></thead>
+              <tbody>${orders.map(o => `<tr><td class="mono">${o.id}</td><td>${o.customerName}</td><td>${o.orderType}</td><td>${o.status}</td><td class="mono">$${o.totalSelling.toLocaleString()}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        `,
+        `<button class="btn btn-primary" onclick="CVH_APP.closeModal()">Close</button>`,
+        true
+      );
+    } else if (type === "customer") {
+      const c = CVH_DATA.customers.find(x => x.id === id);
+      if (!c) return;
+      const orders = CVH_DATA.orders.filter(o => o.customerId === c.id);
+      openModal(
+        `Customer Details — ${c.company}`,
+        `
+          <div class="grid-2 mb-12">
+            <div><span class="small muted">Contacts</span><br>${c.contacts}</div>
+            <div><span class="small muted">Payment Terms</span><br><span class="badge badge-purple">${c.paymentTerms}</span></div>
+            <div style="grid-column:span 2;"><span class="small muted">Shipping Destination &amp; Address</span><br>${c.destinationType} &bull; ${c.address}</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Order</th><th>Supplier</th><th>Status</th><th>Total</th><th>Paid</th></tr></thead>
+              <tbody>${orders.map(o => `<tr><td class="mono">${o.id}</td><td>${o.supplierName}</td><td>${o.status}</td><td class="mono">$${o.totalSelling.toLocaleString()}</td><td class="mono">$${o.paidAmount.toLocaleString()}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        `,
+        `<button class="btn btn-primary" onclick="CVH_APP.closeModal()">Close</button>`,
+        true
+      );
+    } else if (type === "product") {
+      const p = CVH_DATA.products.find(x => x.id === id);
+      if (!p) return;
+      const role = getCurrentRole();
+      openModal(
+        `Product Details — ${p.code}`,
+        `
+          <p class="mb-12"><strong>${p.name}</strong><br><span class="small muted">${p.description} &bull; ${p.specs}</span><br><span class="small">Supplier: ${p.supplierName} &bull; Files: ${p.files.join(", ")}</span></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th>${role.canSeeCostMargin ? `<th>Mfg Price</th><th>CVH Cost</th>` : ""}<th>Selling Price</th></tr></thead>
+              <tbody>${p.priceHistory.map(ph => `<tr><td class="mono">${ph.date}</td>${role.canSeeCostMargin ? `<td class="mono">${ph.mfgPrice}</td><td class="mono">${ph.cvhCost}</td>` : ""}<td class="mono"><strong>${ph.sellingPrice}</strong></td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        `,
+        `<button class="btn btn-primary" onclick="CVH_APP.closeModal()">Close</button>`
+      );
+    } else if (type === "salesrep") {
+      const r = CVH_DATA.salesReps.find(x => x.id === id);
+      if (!r) return;
+      const orders = CVH_DATA.orders.filter(o => o.salesRepId === r.id);
+      openModal(
+        `Salesperson Commission Ledger — ${r.name}`,
+        `
+          <p class="small mb-12">${r.type} &bull; ${r.email} &bull; <strong>Policy:</strong> ${r.commissionPolicy}</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Order</th><th>Customer</th><th>Commission</th><th>Unlock Date</th><th>Status</th></tr></thead>
+              <tbody>${orders.map(o => `<tr><td class="mono">${o.id}</td><td>${o.customerName}</td><td class="mono">$${o.commissionAmount.toLocaleString()}</td><td class="mono">${o.commissionUnlockDate}</td><td>${o.commissionStatus}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        `,
+        `<button class="btn btn-primary" onclick="CVH_APP.closeModal()">Close</button>`,
+        true
+      );
+    }
   }
 
   function switchRole(roleId) {
@@ -241,38 +327,31 @@ window.CVH_APP = (function () {
   function renderNav() {
     const groups = [
       {
-        label: "Command & Approvals",
+        label: "Overview",
         items: [
-          { key: "dashboard", label: "Dashboard & Reports", icon: "dashboard" },
-          { key: "approvals", label: "COO Approval Queue", icon: "approvals", badge: CVH_DATA.approvalQueue.filter(a => a.status === "Pending Approval").length }
+          { key: "dashboard", label: "Dashboard", icon: "dashboard" },
+          { key: "approvals", label: "COO Approvals", icon: "approvals", badge: CVH_DATA.approvalQueue.filter(a => a.status === "Pending Approval").length }
         ]
       },
       {
-        label: "Commercial & Sourcing",
+        label: "Order-to-Delivery Flow",
         items: [
-          { key: "enquiries", label: "Enquiries & Quotations", icon: "enquiries" },
-          { key: "costing", label: "Supplier & Costing", icon: "costing" }
+          { key: "enquiries", label: "Customer Enquiries", step: 1 },
+          { key: "costing", label: "Supplier Quotes & Costing", step: 2 },
+          { key: "quotations", label: "Customer Quotations", step: 3 },
+          { key: "orders", label: "Orders & Supplier POs", step: 4 },
+          { key: "production-qc", label: "Production & QC", step: 5 },
+          { key: "shipping", label: "Shipping & Port Docs", step: 6 },
+          { key: "payments", label: "Payments & Commissions", step: 7 }
         ]
       },
       {
-        label: "Orders, Logistics & Finance",
+        label: "Setup & Records",
         items: [
-          { key: "orders", label: "Orders & Supplier POs", icon: "orders" },
-          { key: "production-qc", label: "Production & QC", icon: "qc" },
-          { key: "shipping", label: "Shipping & Delivery", icon: "shipping" },
-          { key: "clearance", label: "Port Clearance & Docs", icon: "clearance" },
-          { key: "payments", label: "Payments & Receivables", icon: "payments" },
-          { key: "commissions", label: "Salesguy 60d Commissions", icon: "commissions" }
-        ]
-      },
-      {
-        label: "Directories & Governance",
-        items: [
-          { key: "master-data", label: "Master Data (360°)", icon: "master" },
-          { key: "comms-audit", label: "Alerts, Comms & Audit", icon: "audit" },
-          { key: "admin-rbac", label: "Users, Roles & RBAC", icon: "rbac" },
-          { key: "migration", label: "Data Migration", icon: "migration" },
-          { key: "system-qa", label: "System, Security & QA", icon: "system" }
+          { key: "master-data", label: "Master Data", icon: "master" },
+          { key: "reports", label: "Reports & Exports", icon: "enquiries" },
+          { key: "comms-audit", label: "History & Audit Trail", icon: "audit" },
+          { key: "admin-rbac", label: "Users, Roles & System", icon: "rbac" }
         ]
       }
     ];
@@ -286,7 +365,7 @@ window.CVH_APP = (function () {
           ${visibleItems.map(it => `
             <button class="nav-item ${!state.detail360 && state.activePage === it.key ? "active" : ""}" onclick="CVH_APP.navigate('${it.key}')">
               <span class="nav-left">
-                ${CVH_ICONS[it.icon] || ""}
+                ${it.step ? `<span class="step-num">${it.step}</span>` : (CVH_ICONS[it.icon] || "")}
                 <span class="label">${it.label}</span>
               </span>
               ${it.badge ? `<span class="nav-badge">${it.badge}</span>` : ""}
@@ -298,33 +377,26 @@ window.CVH_APP = (function () {
   }
 
   function renderPage() {
-    if (state.detail360) {
-      const { type, id } = state.detail360;
-      if (type === "customer") return CVH_VIEWS_360.renderCustomer360(id, state);
-      if (type === "supplier") return CVH_VIEWS_360.renderSupplier360(id, state);
-      if (type === "product") return CVH_VIEWS_360.renderProduct360(id, state);
-      if (type === "salesrep") return CVH_VIEWS_360.renderSalesRep360(id, state);
-      if (type === "order") return CVH_VIEWS_360.renderOrder360(id, state);
+    if (state.detail360 && state.detail360.type === "order") {
+      return CVH_VIEWS_360.renderOrderDetail(state.detail360.id, state);
     }
     if (!hasAccess(state.activePage)) {
-      return `<div class="banner banner-danger"><div><strong>Access Restricted (Module 1D):</strong> Role <strong>${getCurrentRole().name}</strong> does not have permission to view this screen.</div></div>`;
+      return `<div class="banner banner-danger"><div>You do not have permission to view this page as <strong>${getCurrentRole().name}</strong>.</div></div>`;
     }
     switch (state.activePage) {
       case "dashboard": return CVH_VIEWS.renderDashboard(state);
       case "approvals": return CVH_VIEWS.renderApprovals(state);
       case "enquiries": return CVH_VIEWS.renderEnquiries(state);
       case "costing": return CVH_VIEWS.renderCosting(state);
+      case "quotations": return CVH_VIEWS.renderQuotations(state);
       case "orders": return CVH_VIEWS.renderOrders(state);
       case "production-qc": return CVH_VIEWS.renderProductionQc(state);
       case "shipping": return CVH_VIEWS.renderShipping(state);
-      case "clearance": return CVH_VIEWS.renderClearance(state);
       case "payments": return CVH_VIEWS.renderPayments(state);
-      case "commissions": return CVH_VIEWS.renderCommissions(state);
       case "master-data": return CVH_VIEWS.renderMasterData(state);
+      case "reports": return CVH_VIEWS.renderReports(state);
       case "comms-audit": return CVH_VIEWS.renderCommsAudit(state);
       case "admin-rbac": return CVH_VIEWS.renderAdminRbac(state);
-      case "migration": return CVH_VIEWS.renderMigration(state);
-      case "system-qa": return CVH_VIEWS.renderSystemQa(state);
       default: return CVH_VIEWS.renderDashboard(state);
     }
   }
@@ -363,8 +435,7 @@ window.CVH_APP = (function () {
               </div>
             </div>
             <div class="flex-gap">
-              <button class="btn btn-sm" style="flex:1;" onclick="CVH_APP.openSowMap()">14-Module Map</button>
-              <button class="btn btn-sm" onclick="CVH_APP.logout()">Sign Out</button>
+              <button class="btn btn-sm" style="flex:1;" onclick="CVH_APP.logout()">Sign Out</button>
             </div>
           </div>
         </aside>
@@ -374,9 +445,8 @@ window.CVH_APP = (function () {
             <div class="topbar-left">
               <div class="global-search">
                 ${CVH_ICONS.search}
-                <input placeholder="360° Search: Customer, Supplier, Order, Product, Salesperson..." value="${state.globalSearch}" onkeydown="if(event.key==='Enter') CVH_APP.runGlobalSearch(this.value)" />
+                <input placeholder="Search Order, Customer, Supplier, Product..." value="${state.globalSearch}" onkeydown="if(event.key==='Enter') CVH_APP.runGlobalSearch(this.value)" />
               </div>
-              <span class="badge badge-blue mono">Date: ${CVH_DATA.systemDate}</span>
             </div>
 
             <div class="topbar-right">
@@ -413,13 +483,13 @@ window.CVH_APP = (function () {
     CVH_DATA.salesReps.filter(r => r.name.toLowerCase().includes(term)).forEach(r => matches.push({ kind: "Salesperson 360°", label: r.name, sub: "Order-Wise Commission", type: "salesrep", id: r.id }));
 
     openModal(
-      `360° Search Results for "${q}"`,
+      `Search Results for "${q}"`,
       matches.length ? `
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Entity Type</th><th>Record</th><th>Details</th><th>Open</th></tr></thead>
+            <thead><tr><th>Type</th><th>Record</th><th>Details</th><th class="right">Action</th></tr></thead>
             <tbody>
-              ${matches.map(m => `<tr><td><span class="badge badge-blue">${m.kind}</span></td><td><strong>${m.label}</strong></td><td class="small muted">${m.sub}</td><td><button class="btn btn-sm btn-primary" onclick="CVH_APP.closeModal(); CVH_APP.open360('${m.type}', '${m.id}')">Open 360°</button></td></tr>`).join("")}
+              ${matches.map(m => `<tr><td><span class="badge badge-blue">${m.kind.replace(" 360°", "")}</span></td><td><strong>${m.label}</strong></td><td class="small muted">${m.sub}</td><td class="right"><button class="btn btn-sm btn-primary" onclick="CVH_APP.closeModal(); ${m.type === "order" ? `CVH_APP.openOrderDetail('${m.id}')` : `CVH_APP.openMasterDetailModal('${m.type}', '${m.id}')`}">Open</button></td></tr>`).join("")}
             </tbody>
           </table>
         </div>
@@ -635,8 +705,8 @@ window.CVH_APP = (function () {
     });
 
     closeModal();
-    toast(`${id} created, submitted to COO Approval, & 60-day commission ($${commAmt}) registered.`);
-    open360("order", id);
+    toast(`${id} created & sent to COO Approval.`);
+    openOrderDetail(id);
   }
 
   // ---------- Record Payment w/ Custom Early-Pay (% or Fixed $) + 60-Day Commission Hold ----------
@@ -1459,9 +1529,8 @@ window.CVH_APP = (function () {
       prevVal: e.id,
       newVal: `${newId} v1 (Pending COO Approval)`
     });
-    state.enqTab = "quotations";
+    navigate("quotations");
     toast(`Quotation ${newId} created & sent to COO Approval Queue.`);
-    render();
   }
 
   function openSourcingForEnquiry(enqId) {
@@ -1779,7 +1848,7 @@ window.CVH_APP = (function () {
     });
 
     toast(`${q.id} updated with ${curr} -> USD costing & submitted to COO Approval Queue!`);
-    render();
+    navigate("quotations");
   }
 
   function renderOrderNextBtn(o) {
@@ -1824,7 +1893,11 @@ window.CVH_APP = (function () {
     openModal,
     closeModal,
     navigate,
-    open360,
+    openOrderDetail,
+    openMasterDetailModal,
+    setShipTab: (t) => { state.shipTab = t; render(); },
+    setPayTab: (t) => { state.payTab = t; render(); },
+    setAdminTab: (t) => { state.adminTab = t; render(); },
     switchRole,
     getCurrentRole,
     daysBetween,
